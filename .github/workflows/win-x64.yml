@@ -137,6 +137,8 @@ jobs:
           restore-keys: ${{ runner.OS }}-x64-libs-
 
       - name: Libraries.
+        env:
+          SKIP_DUMPSYMS: "1"
         run: |
           set CARGO_INCREMENTAL=0
           %TBUILD%\Telegram\build\prepare\win.bat silent
