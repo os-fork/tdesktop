@@ -2012,6 +2012,7 @@ version: 4
     git checkout FETCH_HEAD
 """)
 
+# crates.io yanked serde 1.0.229, so a fresh resolution needs a live pin.
 stage('wallet-engine', """
 version: 4
 depends:patches/wallet-engine.patch
@@ -2026,6 +2027,10 @@ win_mac:
     git fetch --depth=1 origin """ + walletEngineRevision + """
     git checkout FETCH_HEAD
     git apply ../patches/wallet-engine.patch
+win:
+    python -c "import pathlib; p = pathlib.Path('Cargo.toml'); p.write_text(p.read_text().replace('=1.0.229', '=1.0.230'))"
+mac:
+    python3 -c "import pathlib; p = pathlib.Path('Cargo.toml'); p.write_text(p.read_text().replace('=1.0.229', '=1.0.230'))"
 """)
 
 tinyasrRevision = 'e034289132667fa8e87dd8d474a4dc59d447b2dc'
