@@ -8,12 +8,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/requests_list/info_requests_list_widget.h"
 
 #include "boxes/peers/edit_peer_requests_box.h"
+#include "base/weak_ptr.h"
 #include "info/info_controller.h"
 #include "lang/lang_keys.h"
+#include "ui/boxes/confirm_box.h"
+#include "ui/widgets/buttons.h"
 #include "ui/widgets/scroll_area.h"
+#include "ui/wrap/vertical_layout.h"
 #include "ui/search_field_controller.h"
 #include "ui/ui_utility.h"
 
+#include "styles/style_boxes.h"
 #include "styles/style_info.h"
 
 namespace Info::RequestsList {
@@ -33,6 +38,8 @@ public:
 	[[nodiscard]] not_null<PeerData*> peer() const {
 		return _peer;
 	}
+
+	void dismissAllDeleted();
 
 	rpl::producer<Ui::ScrollToRequest> scrollToRequests() const;
 
@@ -94,6 +101,10 @@ InnerWidget::InnerWidget(
 		peerListScrollToTop();
 		content()->searchQueryChanged(std::move(query));
 	}, lifetime());
+}
+
+void InnerWidget::dismissAllDeleted() {
+	_listController->dismissAllDeleted();
 }
 
 void InnerWidget::visibleTopBottomUpdated(
@@ -222,10 +233,78 @@ Widget::Widget(
 : ContentWidget(parent, controller) {
 	controller->setSearchEnabledByContent(true);
 	_inner = setInnerWidget(object_ptr<InnerWidget>(this, controller, peer));
+
+	_bottom = setupBottomBar();
+}
+
+Widget::~Widget() = default;
+
+std::unique_ptr<Ui::RpWidget> Widget::setupBottomBar() {
+	auto result = std::make_unique<Ui::VerticalLayout>(this);
+	const auto wrap = result.get();
+
+	const auto row = wrap->add(
+		object_ptr<Ui::RpWidget>(wrap),
+		st::requestsListBottomMargin);
+	const auto dismissDeleted = Ui::CreateChild<Ui::RoundButton>(
+		row,
+		tr::lng_manage_peer_requests_dismiss_deleted(),
+		st::requestsListDismissDeletedButton);
+	dismissDeleted->setClickedCallback([=] { dismissAllDeleted(); });
+	dismissDeleted->setFullRadius(true);
+
+	row->resize(row->width(), st::requestsListDismissDeletedButton.height);
+	rpl::combine(
+		row->widthValue(),
+		dismissDeleted->widthValue()
+	) | rpl::on_next([=](int width, int buttonWidth) {
+		dismissDeleted->moveToLeft((width - buttonWidth) / 2, 0, width);
+	}, row->lifetime());
+
+	widthValue() | rpl::on_next([=](int width) {
+		wrap->resizeToWidth(width);
+	}, wrap->lifetime());
+
+	rpl::combine(
+		wrap->heightValue(),
+		heightValue()
+	) | rpl::on_next([=] {
+		updateBottomBarGeometry();
+	}, wrap->lifetime());
+
+	return result;
+}
+
+void Widget::updateBottomBarGeometry() {
+	if (!_bottom) {
+		return;
+	}
+	const auto height = _bottom->height();
+	const auto fullHeight = this->height();
+	setScrollBottomSkip(height - st::boxRadius);
+	_bottom->move(0, fullHeight - height + st::boxRadius);
+}
+
+void Widget::dismissAllDeleted() {
+	const auto sure = crl::guard(this, [=] {
+		_inner->dismissAllDeleted();
+	});
+	controller()->uiShow()->showBox(Ui::MakeConfirmBox({
+		.text = tr::lng_manage_peer_requests_dismiss_deleted_sure(tr::now),
+		.confirmed = sure,
+		.confirmText = tr::lng_group_requests_dismiss(tr::now),
+		.confirmStyle = &st::attentionBoxButton,
+		.title = tr::lng_manage_peer_requests_dismiss_deleted(tr::now),
+	}));
 }
 
 rpl::producer<QString> Widget::title() {
 	return tr::lng_manage_peer_requests();
+}
+
+void Widget::showFinished() {
+	ContentWidget::showFinished();
+	updateBottomBarGeometry();
 }
 
 not_null<PeerData*> Widget::peer() const {

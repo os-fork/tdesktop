@@ -1382,3 +1382,9 @@ peerQrEmojiStripSkip: 34px;
 peerQrEmojiStripSize: 26px;
 peerQrEmojiStripPadding: 9px;
 peerQrEmojiStripBottom: 18px;
+
+requestsListBottomMargin: margins(12px, 10px, 12px, 10px);
+requestsListDismissDeletedButton: RoundButton(defaultLightButton) {
+	height: 32px;
+	textTop: 7px;
+}

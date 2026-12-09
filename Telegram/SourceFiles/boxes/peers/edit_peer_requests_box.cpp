@@ -454,9 +454,15 @@ void RequestsBoxController::loadMoreRows() {
 			refreshDescription();
 		}
 		delegate()->peerListRefreshRows();
+		if (_dismissAllDeletedPending) {
+			continueDismissAllDeleted();
+		}
 	}).fail([=] {
 		_loadRequestId = 0;
 		_allLoaded = true;
+		if (_dismissAllDeletedPending) {
+			continueDismissAllDeleted();
+		}
 	}).send();
 }
 
@@ -518,6 +524,52 @@ void RequestsBoxController::processRequest(
 		approved,
 		done,
 		fail);
+}
+
+void RequestsBoxController::dismissAllDeleted() {
+	if (_dismissAllDeletedPending) {
+		return;
+	}
+	_dismissAllDeletedPending = true;
+	if (!_loadRequestId) {
+		continueDismissAllDeleted();
+	}
+}
+
+void RequestsBoxController::continueDismissAllDeleted() {
+	if (_allLoaded
+		|| static_cast<RequestsBoxSearchController*>(
+			searchController())->hasQuery()) {
+		performDismissAllDeleted();
+	} else {
+		loadMoreRows();
+	}
+}
+
+void RequestsBoxController::performDismissAllDeleted() {
+	_dismissAllDeletedPending = false;
+	auto users = std::vector<not_null<UserData*>>();
+	for (const auto &entry : _dates) {
+		const auto user = entry.first;
+		if (user->isInaccessible()
+			&& delegate()->peerListFindRow(user->id.value)) {
+			users.push_back(user);
+		}
+	}
+	const auto show = delegate()->peerListUiShow();
+	if (users.empty()) {
+		show->showToast(
+			tr::lng_manage_peer_requests_dismiss_deleted_none(tr::now));
+		return;
+	}
+	const auto count = int(users.size());
+	for (const auto &user : users) {
+		processRequest(user, false, false);
+	}
+	show->showToast(tr::lng_manage_peer_requests_dismiss_deleted_done(
+		tr::now,
+		lt_count,
+		count));
 }
 
 void RequestsBoxController::appendRow(

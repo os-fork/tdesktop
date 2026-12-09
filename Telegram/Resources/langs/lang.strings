@@ -2041,6 +2041,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_manage_peer_reactions_off" = "Off";
 "lng_manage_peer_requests" = "Join Requests";
 "lng_manage_peer_requests_channel" = "Join Requests";
+"lng_manage_peer_requests_dismiss_deleted" = "Dismiss Deleted Accounts";
+"lng_manage_peer_requests_dismiss_deleted_sure" = "Dismiss all join requests from deleted accounts?";
+"lng_manage_peer_requests_dismiss_deleted_none" = "No join requests from deleted accounts.";
+"lng_manage_peer_requests_dismiss_deleted_done#one" = "Dismissed {count} request from a deleted account.";
+"lng_manage_peer_requests_dismiss_deleted_done#other" = "Dismissed {count} requests from deleted accounts.";
 
 "lng_manage_peer_reactions_enable" = "Enable Reactions";
 "lng_manage_peer_reactions_about_channel" = "Allow subscribers to react to channel posts.";

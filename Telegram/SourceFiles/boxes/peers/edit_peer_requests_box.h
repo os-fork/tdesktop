@@ -40,6 +40,8 @@ public:
 		int element) override;
 	void loadMoreRows() override;
 
+	void dismissAllDeleted();
+
 	std::unique_ptr<PeerListRow> createSearchRow(
 		not_null<PeerData*> peer) override;
 	std::unique_ptr<PeerListRow> createRestoredRow(
@@ -72,6 +74,9 @@ private:
 	void refreshDescription();
 	void processRequest(not_null<UserData*> user, bool approved, bool banned);
 
+	void continueDismissAllDeleted();
+	void performDismissAllDeleted();
+
 	void subscribeToMigration();
 	void migrate(not_null<ChatData*> chat, not_null<ChannelData*> channel);
 
@@ -86,6 +91,7 @@ private:
 	UserData *_offsetUser = nullptr;
 	mtpRequestId _loadRequestId = 0;
 	bool _allLoaded = false;
+	bool _dismissAllDeletedPending = false;
 
 };
 
@@ -100,6 +106,9 @@ public:
 
 	void removeFromCache(not_null<UserData*> user);
 	[[nodiscard]] TimeId dateForUser(not_null<UserData*> user);
+	[[nodiscard]] bool hasQuery() const {
+		return !_query.isEmpty();
+	}
 
 	std::unique_ptr<SavedStateBase> saveState() const override;
 	void restoreState(std::unique_ptr<SavedStateBase> state) override;
