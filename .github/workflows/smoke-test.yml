@@ -1,0 +1,16 @@
+name: Smoke test.
+
+on:
+  push:
+    branches:
+      - dismiss-deleted-join-requests
+  workflow_dispatch:
+
+jobs:
+
+  smoke:
+    name: Smoke
+    runs-on: windows-latest
+    steps:
+      - name: Hello.
+        run: echo hello
