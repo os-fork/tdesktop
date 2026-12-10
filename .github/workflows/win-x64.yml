@@ -189,7 +189,9 @@ jobs:
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
           if errorlevel 1 exit /b 1
 
-          cmake --build ..\out --config Release --parallel
+          rem Four parallel compilers holding the PCH exhaust the 16 GB runner
+          rem (C3859: paging file is too small), so compile two at a time.
+          cmake --build ..\out --config Release --parallel 2 || cmake --build ..\out --config Release --parallel 1
 
       - name: Package portable build.
         run: |
