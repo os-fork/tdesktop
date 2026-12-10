@@ -166,14 +166,19 @@ jobs:
           echo const char *PrivateBetaKey = "";
           ) > "C:\TBuild\DesktopPrivate\packer_private.h"
 
-      - name: Report disk space.
+      - name: Report memory and disk space.
         shell: pwsh
         run: |
           Get-PSDrive -PSProvider FileSystem | ForEach-Object {
             '{0}: {1:N1} GB free of {2:N1} GB' -f $_.Name, ($_.Free / 1GB), (($_.Used + $_.Free) / 1GB)
           }
+          $os = Get-CimInstance Win32_OperatingSystem
+          'RAM: {0:N1} GB free of {1:N1} GB' -f ($os.FreePhysicalMemory / 1MB), ($os.TotalVisibleMemorySize / 1MB)
+          Get-CimInstance Win32_PageFileUsage | ForEach-Object {
+            'Pagefile {0}: {1:N1} GB allocated, peak {2:N1} GB' -f $_.Name, ($_.AllocatedBaseSize / 1KB), ($_.PeakUsage / 1KB)
+          }
 
-      - name: Telegram Desktop build.
+      - name: Telegram Desktop configure.
         run: |
           @echo off
           cd /d "%TBUILD%\Telegram" || exit /b 1
@@ -185,13 +190,21 @@ jobs:
           -D DESKTOP_APP_USE_PACKAGED=OFF ^
           -D DESKTOP_APP_SPECIAL_TARGET=win64 ^
           -D CMAKE_CONFIGURATION_TYPES=Release ^
+          -D "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=" ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
           if errorlevel 1 exit /b 1
 
-          rem Four parallel compilers holding the PCH exhaust the 16 GB runner
-          rem (C3859: paging file is too small), so compile two at a time.
-          cmake --build ..\out --config Release --parallel 2 || cmake --build ..\out --config Release --parallel 1
+          findstr /i /c:"DebugInformationFormat" "%TBUILD%\out\Telegram\Telegram.vcxproj"
+          findstr /i /c:"Embedded" "%TBUILD%\out\Telegram\Telegram.vcxproj" >nul && (echo Debug info is still embedded. & exit /b 1)
+          exit /b 0
+
+      - name: Telegram Desktop build.
+        run: |
+          @echo off
+          rem Debug info in the PCH exhausted the runner's commit memory
+          rem (C3859: paging file is too small), so the build ships none.
+          cmake --build "%TBUILD%\out" --config Release --parallel 2 || cmake --build "%TBUILD%\out" --config Release --parallel 1
 
       - name: Package portable build.
         run: |
