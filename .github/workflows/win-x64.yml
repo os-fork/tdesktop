@@ -195,8 +195,8 @@ jobs:
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
           if errorlevel 1 exit /b 1
 
-          findstr /i /c:"DebugInformationFormat" "%TBUILD%\out\Telegram\Telegram.vcxproj"
-          findstr /i /c:"Embedded" "%TBUILD%\out\Telegram\Telegram.vcxproj" >nul && (echo Debug info is still embedded. & exit /b 1)
+          findstr /i /c:"<DebugInformationFormat>" "%TBUILD%\out\Telegram\Telegram.vcxproj"
+          findstr /i /c:"<DebugInformationFormat>Embedded" "%TBUILD%\out\Telegram\Telegram.vcxproj" >nul && (echo Debug info is still embedded. & exit /b 1)
           exit /b 0
 
       - name: Telegram Desktop build.
