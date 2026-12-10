@@ -168,6 +168,13 @@ jobs:
           echo const char *PrivateBetaKey = "";
           ) > "C:\TBuild\DesktopPrivate\packer_private.h"
 
+      - name: Report disk space.
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem | ForEach-Object {
+            '{0}: {1:N1} GB free of {2:N1} GB' -f $_.Name, ($_.Free / 1GB), (($_.Used + $_.Free) / 1GB)
+          }
+
       - name: Telegram Desktop build.
         run: |
           @echo off
@@ -180,6 +187,7 @@ jobs:
           -D DESKTOP_APP_USE_PACKAGED=OFF ^
           -D DESKTOP_APP_SPECIAL_TARGET=win64 ^
           -D CMAKE_CONFIGURATION_TYPES=Release ^
+          -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=ProgramDatabase ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
           if errorlevel 1 exit /b 1
