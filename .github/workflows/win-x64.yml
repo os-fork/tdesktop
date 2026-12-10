@@ -50,7 +50,6 @@ jobs:
           $buildRoot = 'C:\TBuild'
           New-Item -ItemType Directory -Force -Path @(
             $buildRoot,
-            (Join-Path $buildRoot 'out'),
             (Join-Path $buildRoot 'Libraries'),
             (Join-Path $buildRoot 'ThirdParty'),
             (Join-Path $buildRoot 'DesktopPrivate')
@@ -59,7 +58,6 @@ jobs:
           New-Item -ItemType Junction -Path (Join-Path $parent 'Libraries') -Target (Join-Path $buildRoot 'Libraries') | Out-Null
           New-Item -ItemType Junction -Path (Join-Path $parent 'ThirdParty') -Target (Join-Path $buildRoot 'ThirdParty') | Out-Null
           New-Item -ItemType Junction -Path (Join-Path $parent 'DesktopPrivate') -Target (Join-Path $buildRoot 'DesktopPrivate') | Out-Null
-          New-Item -ItemType Junction -Path (Join-Path $env:GITHUB_WORKSPACE 'out') -Target (Join-Path $buildRoot 'out') | Out-Null
 
           "TBUILD=$env:GITHUB_WORKSPACE" >> $env:GITHUB_ENV
           "PARENT=$parent" >> $env:GITHUB_ENV
@@ -187,7 +185,6 @@ jobs:
           -D DESKTOP_APP_USE_PACKAGED=OFF ^
           -D DESKTOP_APP_SPECIAL_TARGET=win64 ^
           -D CMAKE_CONFIGURATION_TYPES=Release ^
-          -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=ProgramDatabase ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
           if errorlevel 1 exit /b 1
