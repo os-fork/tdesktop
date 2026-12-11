@@ -40,7 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace {
 
-constexpr auto kFirstPageCount = 16;
+constexpr auto kRequestsPageCount = 16;
 constexpr auto kPerPage = 200;
 constexpr auto kServerSearchDelay = crl::time(1000);
 constexpr auto kBioRequestDelay = crl::time(400);
@@ -438,8 +438,10 @@ void RequestsBoxController::loadMoreRows() {
 		return;
 	}
 
-	// First query is small and fast, next loads a lot of rows.
-	const auto limit = _offsetDate ? kPerPage : kFirstPageCount;
+	// Small pages keep rows and their bios arriving together.
+	const auto limit = _dismissAllDeletedPending
+		? kPerPage
+		: kRequestsPageCount;
 	using Flag = MTPmessages_GetChatInviteImporters::Flag;
 	_loadRequestId = _api.request(MTPmessages_GetChatInviteImporters(
 		MTP_flags(Flag::f_requested),
