@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/palette.h"
 #include "api/api_invite_links.h"
 #include "apiwrap.h"
+#include "base/algorithm.h"
 #include "base/unixtime.h"
 #include "boxes/peers/edit_participants_box.h" // SubscribeToMigration
 #include "boxes/peers/edit_peer_invite_link.h" // PrepareRequestedRowStatus
@@ -322,7 +323,9 @@ RequestsBoxController::RequestsBoxController(
 	subscribeToMigration();
 }
 
-RequestsBoxController::~RequestsBoxController() = default;
+RequestsBoxController::~RequestsBoxController() {
+	finishDismissAllDeleted();
+}
 
 void RequestsBoxController::Start(
 		not_null<Window::SessionNavigation*> navigation,
@@ -487,7 +490,8 @@ void RequestsBoxController::rowElementClicked(
 void RequestsBoxController::processRequest(
 		not_null<UserData*> user,
 		bool approved,
-		bool banned) {
+		bool banned,
+		Fn<void()> finished) {
 	const auto remove = [=] {
 		if (const auto row = delegate()->peerListFindRow(user->id.value)) {
 			delegate()->peerListRemoveRow(row);
@@ -496,6 +500,9 @@ void RequestsBoxController::processRequest(
 		}
 		static_cast<RequestsBoxSearchController*>(
 			searchController())->removeFromCache(user);
+		if (finished) {
+			finished();
+		}
 	};
 	const auto done = crl::guard(this, [=] {
 		remove();
@@ -526,8 +533,13 @@ void RequestsBoxController::processRequest(
 		fail);
 }
 
-void RequestsBoxController::dismissAllDeleted() {
-	if (_dismissAllDeletedPending) {
+void RequestsBoxController::dismissAllDeleted(
+		Fn<void(int done, int total)> progress,
+		Fn<void()> finished) {
+	_dismissAllDeletedProgress = std::move(progress);
+	_dismissAllDeletedFinished = std::move(finished);
+	if (_dismissAllDeletedPending
+		|| _dismissAllDeletedDone < _dismissAllDeletedTotal) {
 		return;
 	}
 	_dismissAllDeletedPending = true;
@@ -560,16 +572,45 @@ void RequestsBoxController::performDismissAllDeleted() {
 	if (users.empty()) {
 		show->showToast(
 			tr::lng_manage_peer_requests_dismiss_deleted_none(tr::now));
+		finishDismissAllDeleted();
 		return;
 	}
-	const auto count = int(users.size());
-	for (const auto &user : users) {
-		processRequest(user, false, false);
+	_dismissAllDeletedTotal = int(users.size());
+	_dismissAllDeletedDone = 0;
+	if (const auto progress = _dismissAllDeletedProgress) {
+		progress(0, _dismissAllDeletedTotal);
 	}
-	show->showToast(tr::lng_manage_peer_requests_dismiss_deleted_done(
-		tr::now,
-		lt_count,
-		count));
+	for (const auto &user : users) {
+		processRequest(user, false, false, [=] {
+			dismissAllDeletedOneFinished();
+		});
+	}
+}
+
+void RequestsBoxController::dismissAllDeletedOneFinished() {
+	++_dismissAllDeletedDone;
+	if (_dismissAllDeletedDone < _dismissAllDeletedTotal) {
+		if (const auto progress = _dismissAllDeletedProgress) {
+			progress(_dismissAllDeletedDone, _dismissAllDeletedTotal);
+		}
+		return;
+	}
+	delegate()->peerListUiShow()->showToast(
+		tr::lng_manage_peer_requests_dismiss_deleted_done(
+			tr::now,
+			lt_count,
+			_dismissAllDeletedTotal));
+	finishDismissAllDeleted();
+}
+
+void RequestsBoxController::finishDismissAllDeleted() {
+	_dismissAllDeletedPending = false;
+	_dismissAllDeletedTotal = 0;
+	_dismissAllDeletedDone = 0;
+	_dismissAllDeletedProgress = nullptr;
+	if (const auto finished = base::take(_dismissAllDeletedFinished)) {
+		finished();
+	}
 }
 
 void RequestsBoxController::appendRow(

@@ -40,7 +40,9 @@ public:
 		int element) override;
 	void loadMoreRows() override;
 
-	void dismissAllDeleted();
+	void dismissAllDeleted(
+		Fn<void(int done, int total)> progress,
+		Fn<void()> finished);
 
 	std::unique_ptr<PeerListRow> createSearchRow(
 		not_null<PeerData*> peer) override;
@@ -72,10 +74,16 @@ private:
 
 	void appendRow(not_null<UserData*> user, TimeId date);
 	void refreshDescription();
-	void processRequest(not_null<UserData*> user, bool approved, bool banned);
+	void processRequest(
+		not_null<UserData*> user,
+		bool approved,
+		bool banned,
+		Fn<void()> finished = nullptr);
 
 	void continueDismissAllDeleted();
 	void performDismissAllDeleted();
+	void dismissAllDeletedOneFinished();
+	void finishDismissAllDeleted();
 
 	void subscribeToMigration();
 	void migrate(not_null<ChatData*> chat, not_null<ChannelData*> channel);
@@ -92,6 +100,10 @@ private:
 	mtpRequestId _loadRequestId = 0;
 	bool _allLoaded = false;
 	bool _dismissAllDeletedPending = false;
+	Fn<void(int done, int total)> _dismissAllDeletedProgress;
+	Fn<void()> _dismissAllDeletedFinished;
+	int _dismissAllDeletedTotal = 0;
+	int _dismissAllDeletedDone = 0;
 
 };
 

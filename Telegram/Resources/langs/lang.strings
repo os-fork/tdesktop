@@ -2043,6 +2043,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_manage_peer_requests_channel" = "Join Requests";
 "lng_manage_peer_requests_dismiss_deleted" = "Dismiss Deleted Accounts";
 "lng_manage_peer_requests_dismiss_deleted_sure" = "Dismiss all join requests from deleted accounts?";
+"lng_manage_peer_requests_dismiss_deleted_checking" = "Loading join requests...";
+"lng_manage_peer_requests_dismiss_deleted_progress" = "Dismissing {done} of {total}...";
 "lng_manage_peer_requests_dismiss_deleted_none" = "No join requests from deleted accounts.";
 "lng_manage_peer_requests_dismiss_deleted_done#one" = "Dismissed {count} request from a deleted account.";
 "lng_manage_peer_requests_dismiss_deleted_done#other" = "Dismissed {count} requests from deleted accounts.";

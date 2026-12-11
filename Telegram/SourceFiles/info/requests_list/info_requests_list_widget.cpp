@@ -21,6 +21,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_boxes.h"
 #include "styles/style_info.h"
 
+#include <rpl/variable.h>
+
 namespace Info::RequestsList {
 namespace {
 
@@ -39,7 +41,9 @@ public:
 		return _peer;
 	}
 
-	void dismissAllDeleted();
+	void dismissAllDeleted(
+		Fn<void(int done, int total)> progress,
+		Fn<void()> finished);
 
 	rpl::producer<Ui::ScrollToRequest> scrollToRequests() const;
 
@@ -103,8 +107,12 @@ InnerWidget::InnerWidget(
 	}, lifetime());
 }
 
-void InnerWidget::dismissAllDeleted() {
-	_listController->dismissAllDeleted();
+void InnerWidget::dismissAllDeleted(
+		Fn<void(int done, int total)> progress,
+		Fn<void()> finished) {
+	_listController->dismissAllDeleted(
+		std::move(progress),
+		std::move(finished));
 }
 
 void InnerWidget::visibleTopBottomUpdated(
@@ -286,12 +294,24 @@ void Widget::updateBottomBarGeometry() {
 }
 
 void Widget::dismissAllDeleted() {
-	const auto sure = crl::guard(this, [=] {
-		_inner->dismissAllDeleted();
-	});
+	const auto text = std::make_shared<rpl::variable<QString>>(
+		tr::lng_manage_peer_requests_dismiss_deleted_sure(tr::now));
 	controller()->uiShow()->showBox(Ui::MakeConfirmBox({
-		.text = tr::lng_manage_peer_requests_dismiss_deleted_sure(tr::now),
-		.confirmed = sure,
+		.text = text->value(),
+		.confirmed = crl::guard(this, [=](Fn<void()> close) {
+			*text = tr::lng_manage_peer_requests_dismiss_deleted_checking(
+				tr::now);
+			_inner->dismissAllDeleted(
+				crl::guard(this, [=](int done, int total) {
+					*text = tr::lng_manage_peer_requests_dismiss_deleted_progress(
+						tr::now,
+						lt_done,
+						QString::number(done),
+						lt_total,
+						QString::number(total));
+				}),
+				close);
+		}),
 		.confirmText = tr::lng_group_requests_dismiss(tr::now),
 		.confirmStyle = &st::attentionBoxButton,
 		.title = tr::lng_manage_peer_requests_dismiss_deleted(tr::now),
