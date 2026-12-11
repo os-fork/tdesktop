@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/peers/edit_participants_box.h" // SubscribeToMigration
 #include "boxes/peers/edit_peer_invite_link.h" // PrepareRequestedRowStatus
 #include "boxes/peer_list_controllers.h"
+#include "data/data_changes.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
 #include "data/data_peer.h"
@@ -42,9 +43,16 @@ namespace {
 constexpr auto kFirstPageCount = 16;
 constexpr auto kPerPage = 200;
 constexpr auto kServerSearchDelay = crl::time(1000);
+constexpr auto kBioRequestDelay = crl::time(400);
+constexpr auto kMaxBioRequests = 250;
 constexpr auto kAcceptButton = 1;
 constexpr auto kRejectButton = 2;
 constexpr auto kBanButton = 3;
+
+QString RowStatusText(not_null<UserData*> user, TimeId date) {
+	const auto about = user->about().simplified();
+	return about.isEmpty() ? PrepareRequestedRowStatus(date) : about;
+}
 
 class RowDelegate {
 public:
@@ -320,6 +328,14 @@ RequestsBoxController::RequestsBoxController(
 , _peer(peer)
 , _api(&_peer->session().mtp()) {
 	setStyleOverrides(&st::communityRequestsBoxList);
+	_bioTimer.setCallback([=] { requestNextBio(); });
+	session().changes().peerUpdates(
+		Data::PeerUpdate::Flag::FullInfo
+	) | rpl::on_next([=](const Data::PeerUpdate &update) {
+		if (const auto user = update.peer->asUser()) {
+			updateRowBio(user);
+		}
+	}, lifetime());
 	subscribeToMigration();
 }
 
@@ -746,7 +762,51 @@ std::unique_ptr<PeerListRow> RequestsBoxController::createRow(
 		date = search->dateForUser(user);
 		_dates.emplace(user, date);
 	}
-	return std::make_unique<Row>(_helper.get(), user, date);
+	auto result = std::make_unique<Row>(_helper.get(), user, date);
+	result->setCustomStatus(RowStatusText(user, date));
+	scheduleBioRequest(user);
+	return result;
+}
+
+void RequestsBoxController::scheduleBioRequest(not_null<UserData*> user) {
+	if (user->isFullLoaded()
+		|| user->isInaccessible()
+		|| _bioQueued.size() >= size_t(kMaxBioRequests)
+		|| !_bioQueued.emplace(user).second) {
+		return;
+	}
+	_bioQueue.push_back(user);
+	if (!_bioTimer.isActive()) {
+		_bioTimer.callOnce(kBioRequestDelay);
+	}
+}
+
+void RequestsBoxController::requestNextBio() {
+	while (!_bioQueue.empty()) {
+		const auto user = _bioQueue.front();
+		_bioQueue.pop_front();
+		if (user->isFullLoaded()
+			|| !delegate()->peerListFindRow(user->id.value)) {
+			continue;
+		}
+		// Pace getFullUser calls so a big list does not hit flood limits.
+		session().api().requestFullPeer(user);
+		if (!_bioQueue.empty()) {
+			_bioTimer.callOnce(kBioRequestDelay);
+		}
+		return;
+	}
+}
+
+void RequestsBoxController::updateRowBio(not_null<UserData*> user) {
+	const auto i = _dates.find(user);
+	if (i == end(_dates)) {
+		return;
+	}
+	if (const auto row = delegate()->peerListFindRow(user->id.value)) {
+		row->setCustomStatus(RowStatusText(user, i->second));
+		delegate()->peerListRefreshRows();
+	}
 }
 
 void RequestsBoxController::subscribeToMigration() {

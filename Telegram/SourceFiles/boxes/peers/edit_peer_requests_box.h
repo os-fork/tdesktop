@@ -11,6 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/peer_list_box.h"
 #include "mtproto/sender.h"
 
+#include <deque>
+
 namespace Window {
 class SessionNavigation;
 } // namespace Window
@@ -85,6 +87,10 @@ private:
 	void dismissAllDeletedOneFinished();
 	void finishDismissAllDeleted();
 
+	void scheduleBioRequest(not_null<UserData*> user);
+	void requestNextBio();
+	void updateRowBio(not_null<UserData*> user);
+
 	void subscribeToMigration();
 	void migrate(not_null<ChatData*> chat, not_null<ChannelData*> channel);
 
@@ -99,6 +105,9 @@ private:
 	UserData *_offsetUser = nullptr;
 	mtpRequestId _loadRequestId = 0;
 	bool _allLoaded = false;
+	base::Timer _bioTimer;
+	std::deque<not_null<UserData*>> _bioQueue;
+	base::flat_set<not_null<UserData*>> _bioQueued;
 	bool _dismissAllDeletedPending = false;
 	Fn<void(int done, int total)> _dismissAllDeletedProgress;
 	Fn<void()> _dismissAllDeletedFinished;
