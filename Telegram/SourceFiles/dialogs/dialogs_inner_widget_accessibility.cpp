@@ -8,7 +8,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_inner_widget_accessibility.h"
 
 #include "data/notify/data_notify_settings.h"
-#include "data/data_channel.h"
 #include "data/data_chat_filters.h"
 #include "data/data_drafts.h"
 #include "data/data_folder.h"
@@ -253,7 +252,7 @@ QString RowAccessibilityName(
 		}
 	}
 
-	const auto badges = row->entry()->chatListBadgesState();
+	const auto badges = DisplayedBadgesState(row->entry());
 	if (badges.unreadCounter > 0) {
 		parts << tr::lng_sr_chat_unread(
 			tr::now,
@@ -406,7 +405,7 @@ QString SubItemValue(
 		}
 		return {};
 	case SubItem::Unread: {
-		const auto badges = row->entry()->chatListBadgesState();
+		const auto badges = DisplayedBadgesState(row->entry());
 		if (badges.unreadCounter > 0) {
 			return tr::lng_sr_chat_unread(
 				tr::now,
