@@ -110,7 +110,7 @@ jobs:
       - name: Compute dependency cache key.
         shell: bash
         env:
-          DEPENDENCY_KEY: ${{ hashFiles('Telegram/build/prepare/**', 'Telegram/build/*.py', 'Telegram/build/prune_libraries.sh', 'cmake/external/angle/qt.cmake', '.github/workflows/win-x64.yml') }}
+          DEPENDENCY_KEY: ${{ hashFiles('Telegram/build/prepare/**', 'Telegram/build/*.py', 'Telegram/build/libraries_prune.sh', 'cmake/external/angle/qt.cmake', '.github/workflows/win-x64.yml') }}
         run: |
           printf '%s\n' "$DEPENDENCY_KEY" "$SDK" "$VCToolsVersion" "$(cmake --version)" \
           | sha256sum | awk '{ print "CACHE_KEY=" $1 }' >> "$GITHUB_ENV"
@@ -145,7 +145,7 @@ jobs:
 
       - name: Free up some disk space.
         shell: bash
-        run: bash "$TBUILD/Telegram/build/prune_libraries.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path './gas-preprocessor/*' -o -path './qt6_windows7/*' -o -path '*/src/wallet_engine/*'
+        run: bash "$TBUILD/Telegram/build/libraries_prune.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path './gas-preprocessor/*' -o -path './qt6_windows7/*' -o -path '*/src/wallet_engine/*'
 
       - name: Save ThirdParty cache.
         if: steps.cache-third-party.outputs.cache-hit != 'true'
