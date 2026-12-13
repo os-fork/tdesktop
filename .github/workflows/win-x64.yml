@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - dismiss-deleted-join-requests
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 concurrency:
@@ -220,3 +222,32 @@ jobs:
           path: artifact/
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    name: Publish release.
+    needs: windows-x64
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download portable build.
+        uses: actions/download-artifact@v7
+        with:
+          name: 64Gram-windows-x64-${{ github.sha }}
+          path: release
+
+      - name: Rename package.
+        shell: bash
+        run: mv release/64Gram_win64.zip "release/64Gram_${GITHUB_REF_NAME#v}_x64.zip"
+
+      - name: Create release.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "release/64Gram_${GITHUB_REF_NAME#v}_x64.zip" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "64Gram $GITHUB_REF_NAME" \
+            --notes "Windows 10 x64 build of $GITHUB_REF_NAME."
